@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101116">
+  <title>Turbo Poyga</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101116;
+      --panel: #191a22;
+      --panel2: #22232c;
+      --line: #30313b;
+      --text: #f5f5f7;
+      --muted: #9c9daa;
+      --accent: #ff5a36;
+      --lime: #d3ff61;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 75% -15%, #34323a 0, transparent 42%), var(--bg);
+      color: var(--text);
+      font: 15px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    .app { width: min(1160px, calc(100% - 36px)); margin: 0 auto; padding: 26px 0 46px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 38px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 19px; font-weight: 900; letter-spacing: .08em; }
+    .brand-mark { display: grid; place-items: center; width: 39px; height: 39px; border-radius: 12px; color: #141414; background: var(--lime); font-size: 20px; transform: skew(-7deg); }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .wallet, .profile-chip { border: 1px solid var(--line); background: #191a20; border-radius: 12px; padding: 9px 13px; font-weight: 750; }
+    .wallet { color: var(--lime); }
+    .profile-chip { color: var(--muted); }
+    .eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: .16em; font-weight: 850; font-size: 11px; }
+    h1 { font-size: clamp(35px, 6vw, 65px); line-height: 1; letter-spacing: -.055em; margin: 12px 0 15px; }
+    h1 span { color: var(--accent); }
+    .intro { max-width: 520px; color: var(--muted); margin: 0; }
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 25px; margin-bottom: 28px; }
+    .hero-note { padding: 13px 16px; border: 1px solid #363640; background: #191a20b8; color: var(--muted); border-radius: 13px; max-width: 260px; font-size: 13px; }
+    .menu-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 13px; }
+    .menu-card {
+      min-height: 166px; grid-column: span 2; position: relative; overflow: hidden; text-align: left;
+      border: 1px solid var(--line); border-radius: 18px; padding: 20px; background: linear-gradient(145deg, #24252e, #17181f 75%);
+      transition: transform .18s ease, border-color .18s ease;
+    }
+    .menu-card:hover { transform: translateY(-4px); border-color: #676875; }
+    .menu-card.featured { grid-column: span 3; min-height: 190px; background: linear-gradient(135deg, #7d281f, #291a1b 80%); border-color: #9d4030; }
+    .menu-card::after { content: attr(data-art); position: absolute; right: 12px; bottom: -34px; font-size: 104px; line-height: 1; opacity: .09; transform: rotate(-15deg); pointer-events: none; }
+    .card-icon { font-size: 25px; margin-bottom: 17px; }
+    .menu-card strong { display: block; font-size: 18px; }
+    .menu-card small { display: block; margin-top: 5px; max-width: 210px; color: #afb0bb; font-size: 12px; }
+    .featured small { color: #f0c1b6; }
+    .section { margin-top: 36px; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 15px; margin-bottom: 13px; }
+    h2 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
+    .muted { color: var(--muted); }
+    .garage-strip { display: flex; gap: 12px; overflow-x: auto; padding: 2px 0 8px; }
+    .car-mini { min-width: 190px; flex: 1; padding: 15px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
+    .car-mini .car-emoji { font-size: 31px; margin-bottom: 8px; }
+    .car-mini strong { display: block; }
+    .car-mini small { color: var(--muted); }
+    .overlay { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 18px; background: #090a0edb; backdrop-filter: blur(7px); }
+    .overlay.open { display: flex; }
+    .dialog { width: min(760px, 100%); max-height: min(850px, 92vh); overflow: auto; border: 1px solid #3a3b46; border-radius: 20px; background: #17181f; padding: 24px; box-shadow: 0 24px 80px #0009; }
+    .dialog.wide { width: min(1000px, 100%); }
+    .dialog-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 20px; }
+    .dialog-head h2 { font-size: 26px; }
+    .close { border: 1px solid var(--line); background: var(--panel2); border-radius: 10px; width: 37px; height: 37px; font-size: 20px; }
+    .car-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 11px; }
+    .car-card { padding: 15px; border: 1px solid var(--line); border-radius: 15px; background: #20212a; }
+    .car-card.selected { border-color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime); }
+    .car-art { min-height: 70px; display: grid; place-items: center; font-size: 45px; background: linear-gradient(135deg, #32343e, #202129); border-radius: 11px; margin-bottom: 12px; }
+    .car-card strong { display: block; }
+    .car-stats { color: var(--muted); font-size: 12px; margin: 5px 0 11px; }
+    .btn { border: 0; border-radius: 10px; padding: 10px 14px; background: var(--accent); color: white; font-weight: 800; }
+    .btn:hover { filter: brightness(1.1); }
+    .btn.secondary { border: 1px solid var(--line); background: #292a34; }
+    .btn.lime { color: #161812; background: var(--lime); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-row { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    input { min-width: 0; padding: 11px 12px; color: var(--text); background: #101116; border: 1px solid #393a45; border-radius: 10px; outline: none; }
+    input:focus { border-color: var(--lime); }
+    .room-card { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #20212a; margin: 9px 0; }
+    .status { padding: 10px 12px; border: 1px solid #40414c; border-radius: 11px; color: #c1c2cb; background: #20212a; margin: 13px 0; }
+    .status.error { border-color: #9c4438; color: #ff9a84; }
+    .status a { color: var(--lime); font-weight: 800; }
+    #raceOverlay { padding: 12px; }
+    .race-wrap { width: min(1480px, calc(100vw - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; padding: 16px; border: 1px solid #383a45; background: #15161d; border-radius: 18px; }
+    .race-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 10px; }
+    .race-top strong { font-size: 18px; }
+    canvas { display: block; width: 100%; aspect-ratio: 960 / 540; border-radius: 12px; background: #22351f; }
+    .race-meta { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 11px; color: var(--muted); font-size: 13px; }
+    .controls { display: flex; gap: 8px; align-items: center; }
+    .key { padding: 4px 8px; border: 1px solid #474954; border-radius: 6px; background: #23242d; color: #ddd; }
+    .touch-controls { display: none; gap: 8px; margin-top: 11px; }
+    .touch-controls button {
+      flex: 1; min-height: 56px; touch-action: none;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    }
+    .touch-controls button:active { transform: scale(.97); filter: brightness(1.2); }
+    .result { text-align: center; padding: 22px 10px 10px; }
+    .result .trophy { font-size: 58px; }
+    .result h2 { font-size: 34px; margin: 8px 0; }
+    .result p { color: var(--muted); }
+    .settings { display: grid; gap: 16px; }
+    .settings label { display: grid; gap: 7px; color: var(--muted); }
+    .floating-actions {
+      position: fixed;
+      z-index: 4;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .floating-actions button {
+      height: 50px;
+      border: 1px solid #4a4b57;
+      border-radius: 14px;
+      background: #1b1c24ee;
+      box-shadow: 0 12px 35px #0008;
+      backdrop-filter: blur(8px);
+      font-weight: 900;
+    }
+    .floating-actions .quick-play {
+      padding: 0 18px;
+      border: 0;
+      color: #171812;
+      background: var(--lime);
+    }
+    .floating-actions .quick-garage { width: 50px; font-size: 20px; }
+    .secret-admin {
+      position: fixed;
+      z-index: 6;
+      left: 10px;
+      bottom: 10px;
+      width: 18px;
+      height: 18px;
+      border: 0;
+      border-radius: 50%;
+      padding: 0;
+      opacity: .08;
+      background: var(--lime);
+    }
+    .secret-admin:hover, .secret-admin:focus { opacity: .55; }
+    .admin-panel {
+      position: fixed;
+      z-index: 8;
+      left: 12px;
+      bottom: 38px;
+      width: min(280px, calc(100% - 24px));
+      display: none;
+      border: 1px solid #62636d;
+      border-radius: 14px;
+      padding: 13px;
+      background: #17181fdc;
+      box-shadow: 0 16px 50px #000b;
+      backdrop-filter: blur(10px);
+    }
+    .admin-panel.open { display: grid; gap: 8px; }
+    .admin-panel strong { font-size: 14px; }
+    .admin-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .map-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .map-card {
+      min-height: 150px;
+      position: relative;
+      overflow: hidden;
+      text-align: left;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      background: var(--map-bg);
+    }
+    .map-card.selected { border: 2px solid var(--lime); }
+    .map-card strong, .map-card small { position: relative; z-index: 1; display: block; text-shadow: 0 2px 8px #000; }
+    .map-card small { margin-top: 6px; color: #edf0f2; }
+    .map-card::after {
+      content: "";
+      position: absolute;
+      width: 140px;
+      height: 55px;
+      right: -24px;
+      bottom: 12px;
+      border: 9px solid #f2f2e8;
+      opacity: .68;
+    }
+    .map-card[data-map="city"]::after {
+      width: 130px; height: 90px; right: -18px; bottom: 8px;
+      border-radius: 12px; transform: skew(-8deg);
+    }
+    .map-card[data-map="desert"]::after {
+      width: 150px; height: 90px; right: -20px; bottom: 2px;
+      border: 0; background: #ffe2a1; clip-path: polygon(50% 0,100% 100%,0 78%);
+      opacity: .35;
+    }
+    .map-card[data-map="forest"]::after {
+      width: 150px; height: 70px; right: -12px; bottom: 8px;
+      border: 0; border-radius: 55% 45% 60% 40%; background: #91d59e;
+      opacity: .3; transform: rotate(8deg);
+    }
+    .map-card[data-map="snow"]::after {
+      width: 150px; height: 95px; right: -20px; bottom: 3px;
+      border: 0; background: #e9faff; clip-path: polygon(50% 0,100% 82%,82% 100%,18% 100%,0 82%);
+      opacity: .45;
+    }
+    .admin-panel .btn { padding: 8px 9px; font-size: 12px; }
+    .coin-toast {
+      position: fixed;
+      z-index: 20;
+      top: 18px;
+      left: 50%;
+      transform: translate(-50%, -12px);
+      max-width: calc(100% - 24px);
+      padding: 12px 16px;
+      border: 1px solid #bfe478;
+      border-radius: 12px;
+      background: #1a2116ee;
+      color: #ddffa0;
+      box-shadow: 0 16px 50px #0009;
+      opacity: 0;
+      pointer-events: none;
+      transition: .25s ease;
+      font-weight: 850;
+    }
+    .coin-toast.show { opacity: 1; transform: translate(-50%, 0); }
+    @media (pointer: coarse), (max-width: 700px) {
+      .touch-controls { display: flex; }
+      .controls { display: none; }
+    }
+    @media (max-width: 700px) {
+      .app { width: min(100% - 24px, 600px); padding-top: 15px; }
+      header { margin-bottom: 26px; }
+      .hero { align-items: flex-start; flex-direction: column; }
+      .hero-note { max-width: none; }
+      .menu-grid { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+      .menu-card, .menu-card.featured { grid-column: span 1; min-height: 145px; padding: 15px; }
+      .menu-card.featured { grid-column: span 2; min-height: 155px; }
+      .card-icon { margin-bottom: 11px; }
+      .menu-card::after { font-size: 76px; }
+      .wallet, .profile-chip { padding: 8px 9px; font-size: 12px; }
+      .brand { font-size: 15px; }
+      .brand-mark { width: 34px; height: 34px; }
+      .dialog { padding: 17px; }
+      .race-wrap { padding: 8px; }
+      .touch-controls { gap: 6px; }
+      .touch-controls button { min-height: 52px; padding: 8px 5px; font-size: 13px; }
+      #raceOverlay { padding: 6px; }
+      .race-wrap { width: 100%; max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); padding: 8px; }
+      .map-grid { grid-template-columns: 1fr; }
+      .floating-actions { right: 10px; bottom: 10px; }
+      .floating-actions .quick-play { height: 46px; }
+      .floating-actions .quick-garage { height: 46px; }
+    }
+    @media (max-height: 520px) and (orientation: landscape) {
+      #raceOverlay { padding: 6px; }
+      .race-wrap { width: min(1480px, calc(100vw - 12px)); max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); padding: 8px; }
+      canvas { width: auto; height: 62vh; max-width: 100%; margin: 0 auto; }
+      .race-top { margin-bottom: 5px; }
+      .race-meta { margin-top: 5px; }
+      .touch-controls { margin-top: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand"><div class="brand-mark">T</div> TURBO POYGA</div>
+      <div class="top-actions">
+        <div class="wallet">● <span id="wallet">0</span></div>
+        <button class="profile-chip" id="profileButton">Haydovchi</button>
+      </div>
+    </header>
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Ko‘chaga chiqishga tayyormisan?</div>
+        <h1>Tezlikni <span>his qil.</span></h1>
+        <p class="intro">Mashina tanla, do‘stlaring bilan poyga qil va marraga birinchi bo‘lib yetib bor.</p>
+      </div>
+      <div class="hero-note">🏁 Har bir poyga — 3 aylana. G‘olibga <b style="color:var(--lime)">10 000</b> tanga!</div>
+    </section>
+    <section class="menu-grid">
+      <button class="menu-card" data-action="garage" data-art="🚘"><div class="card-icon">🛠️</div><strong>Garaj</strong><small>Mashinalaringni ko‘r va tanla</small></button>
+      <button class="menu-card featured" data-action="online" data-art="🏁"><div class="card-icon">🌐</div><strong>Wi‑Fi orqali o‘ynash</strong><small>Havola orqali internetdan do‘sting bilan poygaga qo‘shil</small></button>
+      <button class="menu-card" data-action="bots" data-art="🤖"><div class="card-icon">🤖</div><strong>Botlar bilan</strong><small>Kompyuter raqiblariga qarshi poyga</small></button>
+      <button class="menu-card" data-action="tuning" data-art="🔧"><div class="card-icon">🔧</div><strong>Tuning</strong><small>Motor, turbo va boshqaruvni kuchaytir</small></button>
+      <button class="menu-card" data-action="shop" data-art="💰"><div class="card-icon">🏪</div><strong>Mashinalar do‘koni</strong><small>Yangi mashina sotib ol</small></button>
+      <button class="menu-card" data-action="settings" data-art="⚙️"><div class="card-icon">⚙️</div><strong>Sozlamalar</strong><small>Haydovchi nomini o‘zgartir</small></button>
+    </section>
+    <section class="section">
+      <div class="section-head"><div><div class="eyebrow">Sening mashinang</div><h2 id="selectedCarName">—</h2></div><button class="btn secondary" data-action="garage">Garajni ochish</button></div>
+      <div class="garage-strip" id="garageStrip"></div>
+    </section>
+  </main>
+  <div class="floating-actions" aria-label="Tezkor tugmalar">
+    <button class="quick-garage" data-action="garage" title="Garaj" aria-label="Garaj">🛠</button>
+    <button class="quick-play" data-action="play">▶ Poyga</button>
+  </div>
+  <button class="secret-admin" id="secretAdmin" aria-label="Maxfiy menyu" title=""></button>
+  <aside class="admin-panel" id="adminPanel" aria-label="Admin panel">
+    <strong>⚡ Admin boshqaruvi</strong>
+    <div class="admin-actions">
+      <button class="btn lime" id="adminCoins">Pul: cheksiz</button>
+      <button class="btn lime" id="adminSpeed">Tezlik: ∞</button>
+      <button class="btn secondary" id="adminAllCars">Barcha mashinalar</button>
+      <button class="btn secondary" id="adminClose">Yopish</button>
+    </div>
+    <label class="muted" style="display:grid;gap:5px;font-size:12px">Mening tezligim (0–1000)
+      <input id="adminCustomSpeed" type="number" min="0" max="1000" value="420" style="width:100%">
+    </label>
+    <div class="row" style="gap:6px">
+      <select id="adminStopBot" style="flex:1;padding:9px;border-radius:9px;border:1px solid #393a45;background:#101116;color:#fff">
+        <option value="bot0">Chaqmoq</option><option value="bot1">Uchqun</option><option value="bot2">Bo‘ron</option>
+      </select>
+      <button class="btn secondary" id="adminStop" style="padding:8px 9px;font-size:12px">To‘xtatish</button>
+    </div>
+  </aside>
+  <div class="coin-toast" id="coinToast" role="status">SMS: Pulingiz cheksiz bo‘ldi · ∞</div>
+  <div class="overlay" id="panelOverlay"><section class="dialog" id="panelDialog"></section></div>
+  <div class="overlay" id="raceOverlay"><section class="race-wrap">
+    <div class="race-top"><strong id="raceTitle">🏁 Poyga</strong><button class="close" id="raceClose" title="Chiqish">×</button></div>
+    <div id="raceStage" style="position:relative;width:100%;aspect-ratio:960/540;overflow:hidden;border-radius:12px;background:#18251e"><canvas id="raceCanvas" width="960" height="540" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></canvas><canvas id="race3d" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas></div>
+    <div class="race-meta"><div id="raceStatus">Poyga tayyorlanmoqda…</div><div class="controls"><span class="key">W / ↑</span> gaz <span class="key">S / ↓</span> tormoz <span class="key">A D / ← →</span> burilish</div></div>
+    <div class="touch-controls"><button class="btn secondary" data-control="left">◀ Burilish</button><button class="btn lime" data-control="gas">Gaz ▲</button><button class="btn secondary" data-control="brake">Tormoz ▼</button><button class="btn secondary" data-control="right">Burilish ▶</button></div>
+  </section></div>
+  <script src="/game.js"></script>
+  <script type="module" src="/game3d.js"></script>
+</body>
+</html>
