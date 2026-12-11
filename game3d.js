@@ -5,12 +5,12 @@ const canvas = document.getElementById('race3d');
 if (!canvas) throw new Error('3D canvas topilmadi');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.28;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#9dc7dc');
@@ -20,7 +20,7 @@ scene.add(new THREE.HemisphereLight(0xdff2ff, 0x40513b, 2.0));
 const sun = new THREE.DirectionalLight(0xffedcf, 3.2);
 sun.position.set(-35, 65, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
 sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
 scene.add(sun);
@@ -41,6 +41,8 @@ scene.add(carGroup);
 const remoteModels = new Map();
 let playerModel = null;
 let activeMap = '';
+const pickupModels = [];
+const pedestrianModels = [];
 
 const palettes = {
   city: { grass: '#54784b', road: '#292e35', curb: '#e7e7e1', accent: '#46b7e8', sky: '#8cb7d2' },
@@ -86,6 +88,8 @@ function ringMesh(innerX, innerZ, outerX, outerZ, material, y = 0) {
 
 function makeTrack(mapId) {
   clearGroup(trackGroup);
+  pickupModels.length = 0;
+  pedestrianModels.length = 0;
   const p = palettes[mapId] || palettes.city;
   scene.background.set(p.sky);
   scene.fog.color.set(p.sky);
@@ -160,6 +164,36 @@ function makeTrack(mapId) {
       marker.position.set(x, 0.8, z);
       trackGroup.add(marker);
     });
+    const coinPositions = [[-68,62],[40,-40],[82,20],[-40,40],[68,82],[-82,-62],[20,40],[40,82],[-40,-82],[82,-40],[0,62],[-68,-20]];
+    coinPositions.forEach(([x,z], i) => {
+      const coin = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.05, 1.05, 0.18, 20),
+        new THREE.MeshStandardMaterial({ color:'#ffd85a', emissive:'#9f7610', emissiveIntensity:1.6, metalness:0.82, roughness:0.18 })
+      );
+      coin.rotation.z = Math.PI / 2;
+      coin.position.set(x, 1.25, z);
+      coin.userData.pickupId = i;
+      trackGroup.add(coin);
+      pickupModels.push(coin);
+    });
+    for (let i = 0; i < 22; i++) {
+      const person = new THREE.Group();
+      const clothes = new THREE.MeshStandardMaterial({ color:['#e7a15c','#74a8cf','#d06464','#80b978','#b09acb'][i % 5], roughness:0.72 });
+      const skin = new THREE.MeshStandardMaterial({ color:['#d5a17a','#9d6a46','#efc3a2','#74442f'][i % 4], roughness:0.8 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 1.15, 4, 8), clothes);
+      body.position.y = 1.25;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8), skin);
+      head.position.y = 2.25;
+      person.add(body, head);
+      person.position.set(-92 + (i * 37) % 184, 0.05, -92 + (i * 53) % 184);
+      person.userData.homeX = person.position.x;
+      person.userData.homeZ = person.position.z;
+      person.userData.phase = i * 0.7;
+      person.userData.speed = 1.8 + (i % 4) * 0.35;
+      person.userData.walkingAway = false;
+      trackGroup.add(person);
+      pedestrianModels.push(person);
+    }
     activeMap = mapId;
     return;
   }
@@ -406,6 +440,35 @@ function animate() {
   playerModel.position.copy(me.position);
   playerModel.position.y = 0.04;
   playerModel.rotation.y = me.yaw;
+  if (mapId === 'openworld') {
+    pickupModels.forEach((coin, i) => {
+      coin.rotation.y += 0.04;
+      const pickup = race.pickups?.[i];
+      coin.visible = !pickup?.collected;
+    });
+    pedestrianModels.forEach(person => {
+      const dx = person.position.x - playerModel.position.x;
+      const dz = person.position.z - playerModel.position.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance < 11) {
+        person.userData.walkingAway = true;
+        person.position.x += (distance > 0.1 ? dx / distance : 1) * person.userData.speed * 0.025;
+        person.position.z += (distance > 0.1 ? dz / distance : 0) * person.userData.speed * 0.025;
+      } else if (person.userData.walkingAway) {
+        const hx = person.userData.homeX - person.position.x;
+        const hz = person.userData.homeZ - person.position.z;
+        const hd = Math.hypot(hx, hz);
+        if (hd < 2) person.userData.walkingAway = false;
+        else {
+          person.position.x += hx / hd * person.userData.speed * 0.012;
+          person.position.z += hz / hd * person.userData.speed * 0.012;
+        }
+      } else {
+        person.position.x += Math.sin(performance.now() * 0.0004 + person.userData.phase) * 0.008;
+        person.position.z += Math.cos(performance.now() * 0.00035 + person.userData.phase) * 0.008;
+      }
+    });
+  }
 
   const opponents = race.mode === 'online' ? (race.opponents || []) : race.mode === 'openworld-online' ? (race.opponents || []) : (race.bots || []);
   const alive = new Set();
@@ -436,7 +499,7 @@ function animate() {
     }
   }
 
-  const forward = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
+  const forward = new THREE.Vector3(Math.sin(me.yaw), 0, Math.cos(me.yaw));
   const desiredCamera = playerModel.position.clone().addScaledVector(forward, -13);
   desiredCamera.y += 7.5;
   camera.position.lerp(desiredCamera, 0.085);

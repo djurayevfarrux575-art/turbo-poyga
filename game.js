@@ -58,10 +58,11 @@ function readSave() {
       unlimitedSpeed: saved.unlimitedSpeed === true,
       customSpeed: Number.isFinite(saved.customSpeed) ? Math.max(0, Math.min(1000, saved.customSpeed)) : 420,
       mapId: maps.some(map => map.id === saved.mapId) ? saved.mapId : 'city',
+      paint: /^#[0-9a-f]{6}$/i.test(saved.paint) ? saved.paint : '',
       upgrades: saved.upgrades && typeof saved.upgrades === 'object' ? { engine: Math.max(0, Math.min(5, Number(saved.upgrades.engine) || 0)), turbo: Math.max(0, Math.min(5, Number(saved.upgrades.turbo) || 0)), handling: Math.max(0, Math.min(5, Number(saved.upgrades.handling) || 0)) } : { engine: 0, turbo: 0, handling: 0 }
     };
   } catch {
-    return { coins: 20000, owned: ['starter'], selected: 'starter', name: 'Haydovchi', adminUnlocked: false, unlimitedCoins: false, unlimitedSpeed: false, customSpeed: 420, mapId: 'city', upgrades: { engine: 0, turbo: 0, handling: 0 } };
+    return { coins: 20000, owned: ['starter'], selected: 'starter', name: 'Haydovchi', adminUnlocked: false, unlimitedCoins: false, unlimitedSpeed: false, customSpeed: 420, mapId: 'city', paint: '', upgrades: { engine: 0, turbo: 0, handling: 0 } };
   }
 }
 
@@ -136,7 +137,14 @@ function showTuning() {
     ['handling', 'Boshqaruv', 'Burilish +5', 3500, '🛞']
   ];
   openPanel(`${header('🔧 Tuning markazi', 'Mashina imkoniyatlarini bosqichma-bosqich kuchaytir.')}` +
+    `<div class="car-card" style="margin-bottom:12px"><strong>Bo‘yoq rangi · 3 500 tanga</strong><div class="row" style="margin-top:9px"><input id="paintColor" type="color" value="${state.paint || carById(state.selected).color}" style="width:70px;height:42px;padding:3px"><button class="btn lime" id="applyPaint">Bo‘yash</button></div></div>` +
     `<div class="car-grid">${items.map(([id, name, desc, price, icon]) => `<article class="car-card"><div class="car-art">${icon}</div><strong>${name}</strong><div class="car-stats">${desc}</div><div class="car-stats">Daraja: ${u[id]}/5</div><button class="btn ${u[id] >= 5 ? 'secondary' : 'lime'}" data-upgrade="${id}" ${u[id] >= 5 ? 'disabled' : ''}>${u[id] >= 5 ? 'Maksimal' : `Yaxshilash · ${price.toLocaleString('uz-UZ')} tanga`}</button></article>`).join('')}</div>`, true);
+  $('#applyPaint').addEventListener('click', () => {
+    if (state.coins < 3500 && !state.unlimitedCoins) { window.alert('Tanga yetarli emas!'); return; }
+    if (!state.unlimitedCoins) state.coins -= 3500;
+    state.paint = $('#paintColor').value;
+    save(); showTuning();
+  });
   dialog.querySelectorAll('[data-upgrade]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.upgrade;
     const price = id === 'engine' ? 4500 : id === 'turbo' ? 6000 : 3500;
@@ -184,8 +192,11 @@ function showOpenWorld() {
   save();
   openPanel(`${header('Mega City', 'Shaharda erkin harakatlaning, missiyalarni bajaring va do‘stlaringizni qo‘shing.')}` +
     `<div class="status">🎯 Missiyalar: 1) Portga yetib boring  2) Ko‘prikdan o‘ting  3) Maydonga qayting</div>` +
-    `<div class="btn-row"><button class="btn lime" id="freeRoam">🚗 Erkin haydash</button><button class="btn secondary" id="cityOnline">🌐 Do‘stlar bilan onlayn</button></div>`);
+    `<div class="status">🔧 Tuning garaji markazda · Mashina rangi va imkoniyatlari pul evaziga</div>` +
+    `<div class="status">💵 Shaharda 5 000 tangalik pullar ko‘cha bo‘ylab sochilgan</div>` +
+    `<div class="btn-row"><button class="btn lime" id="freeRoam">🚗 Erkin haydash</button><button class="btn secondary" id="cityTuning">🔧 Tuning garaji</button><button class="btn secondary" id="cityOnline">🌐 Do‘stlar bilan onlayn</button></div>`);
   $('#freeRoam').addEventListener('click', () => { closePanel(); startOpenWorld(false); });
+  $('#cityTuning').addEventListener('click', () => { closePanel(); showTuning(); });
   $('#cityOnline').addEventListener('click', showOnline);
 }
 async function api(url, data) {
@@ -277,7 +288,7 @@ function startOnlineRace(room, playerId) {
     startOpenWorld(true, room, playerId);
     return;
   }
-  const raceCar = { ...carById(state.selected), speed: state.unlimitedSpeed ? 299792458 : Math.max(carById(state.selected).speed + (state.upgrades?.engine || 0) * 12, state.customSpeed), handling: carById(state.selected).handling + (state.upgrades?.handling || 0) * 5 };
+  const raceCar = { ...carById(state.selected), color: state.paint || carById(state.selected).color, speed: state.unlimitedSpeed ? 299792458 : Math.max(carById(state.selected).speed + (state.upgrades?.engine || 0) * 12, state.customSpeed), handling: carById(state.selected).handling + (state.upgrades?.handling || 0) * 5 };
   race = {
     mode: 'online', code: room.code, playerId, players: room.players, started: room.started, mapId: room.mapId || state.mapId,
     progress: 0, lane: 0, speed: 0, opponents: [], lastSync: 0, awarding: false,
@@ -300,7 +311,7 @@ function startOnlineRace(room, playerId) {
   syncOnline();
 }
 function startBotRace() {
-  const raceCar = { ...carById(state.selected), speed: state.unlimitedSpeed ? 299792458 : Math.max(carById(state.selected).speed + (state.upgrades?.engine || 0) * 12, state.customSpeed), handling: carById(state.selected).handling + (state.upgrades?.handling || 0) * 5 };
+  const raceCar = { ...carById(state.selected), color: state.paint || carById(state.selected).color, speed: state.unlimitedSpeed ? 299792458 : Math.max(carById(state.selected).speed + (state.upgrades?.engine || 0) * 12, state.customSpeed), handling: carById(state.selected).handling + (state.upgrades?.handling || 0) * 5 };
   race = {
     mode: 'bots', progress: 0, lane: 0, speed: 0, winner: null, awarding: false,
     car: raceCar, mapId: state.mapId, keys: new Set(), touch: new Set(),
@@ -313,7 +324,7 @@ function startBotRace() {
 
 function startOpenWorld(online = false, room = null, playerId = null) {
   const base = carById(state.selected);
-  const raceCar = { ...base, speed: state.unlimitedSpeed ? 299792458 : Math.max(base.speed + (state.upgrades?.engine || 0) * 12, state.customSpeed), handling: base.handling + (state.upgrades?.handling || 0) * 5 };
+  const raceCar = { ...base, color: state.paint || base.color, speed: state.unlimitedSpeed ? 299792458 : Math.max(base.speed + (state.upgrades?.engine || 0) * 12, state.customSpeed), handling: base.handling + (state.upgrades?.handling || 0) * 5 };
   race = {
     mode: online ? 'openworld-online' : 'openworld',
     code: room?.code || null,
@@ -336,6 +347,10 @@ function startOpenWorld(online = false, room = null, playerId = null) {
       { name: 'Ko‘prikdan o‘ting', x: 82, z: 5 },
       { name: 'Markaz maydoniga qayting', x: 0, z: 0 }
     ],
+    pickups: [
+      [-68,62],[40,-40],[82,20],[-40,40],[68,82],[-82,-62],
+      [20,40],[40,82],[-40,-82],[82,-40],[0,62],[-68,-20]
+    ].map(([x,z], i) => ({ id:i, x, z, collected:false })),
     awarding: false,
     car: raceCar,
     keys: new Set(),
@@ -403,6 +418,23 @@ function updateStatus() {
   const speedText = state.unlimitedSpeed ? '∞' : `${Math.round(race.speed)} km/soat`;
   $('#raceStatus').textContent = `Aylana ${lap}/3${race.mode === 'bots' ? ` · ${position}-o‘rin` : ''} · ${speedText}`;
 }
+function cityBuildingCollision(x, z) {
+  for (let gx = -3; gx <= 3; gx++) {
+    for (let gz = -3; gz <= 3; gz++) {
+      const cx = gx * 40;
+      const cz = gz * 40;
+      if (Math.abs(cx) < 12 && Math.abs(cz) < 12) continue;
+      for (let i = 0; i < 3; i++) {
+        const bx = cx - 8 + i * 8;
+        const bz = cz + (i % 2 ? 4 : -4);
+        const halfW = 4.2;
+        const halfD = 6;
+        if (Math.abs(x - bx) < halfW + 1.25 && Math.abs(z - bz) < halfD + 1.25) return true;
+      }
+    }
+  }
+  return false;
+}
 function frame(timestamp) {
   if (!race) return;
   const dt = Math.min(40, timestamp - (lastFrame || timestamp));
@@ -436,10 +468,24 @@ function simulate(dt) {
     if (brake) race.speed -= 420 * dt / 1000;
     race.speed = Math.max(0, Math.min(maxSpeed, race.speed));
     race.yaw += turn * (race.car.handling / 70) * dt / 1000 * (0.55 + race.speed / maxSpeed);
+    const oldX = race.worldX;
+    const oldZ = race.worldZ;
     race.worldX += Math.sin(race.yaw) * race.speed * dt / 1000 * 0.055;
     race.worldZ += Math.cos(race.yaw) * race.speed * dt / 1000 * 0.055;
+    if (cityBuildingCollision(race.worldX, race.worldZ)) {
+      race.worldX = oldX;
+      race.worldZ = oldZ;
+      race.speed = Math.max(0, race.speed * 0.25);
+    }
     race.worldX = Math.max(-105, Math.min(105, race.worldX));
     race.worldZ = Math.max(-105, Math.min(105, race.worldZ));
+    race.pickups.forEach(pickup => {
+      if (!pickup.collected && Math.hypot(race.worldX - pickup.x, race.worldZ - pickup.z) < 5) {
+        pickup.collected = true;
+        if (!state.unlimitedCoins) state.coins += 5000;
+        save();
+      }
+    });
     const mission = race.missions[race.missionIndex];
     if (mission) {
       const distance = Math.hypot(race.worldX - mission.x, race.worldZ - mission.z);
