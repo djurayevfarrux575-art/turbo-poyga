@@ -190,9 +190,9 @@ function showQuickMode() {
 function showOpenWorld() {
   state.mapId = 'openworld';
   save();
-  openPanel(`${header('Mega City', 'Shaharda erkin harakatlaning, missiyalarni bajaring va do‘stlaringizni qo‘shing.')}` +
-    `<div class="status">🎯 Missiyalar: 1) Portga yetib boring  2) Ko‘prikdan o‘ting  3) Maydonga qayting</div>` +
-    `<div class="status">🔧 Tuning garaji markazda · Mashina rangi va imkoniyatlari pul evaziga</div>` +
+  openPanel(`${header('Mega City · Ochiq dunyo', 'Poyga shart emas: shahar bo‘ylab erkin haydang, do‘stlaringiz bilan uchrashing va shaharni o‘rganing.')}` +
+    `<div class="status">🌆 Erkin rejim: istalgan ko‘chaga buriling, shaharni aylaning. Missiyalar ixtiyoriy.</div>` +
+    `<div class="status">🚦 Keng ko‘chalar, chorrahalar, piyodalar, do‘konlar va park hududlari.</div>` +
     `<div class="status">💵 Shaharda 5 000 tangalik pullar ko‘cha bo‘ylab sochilgan</div>` +
     `<div class="btn-row"><button class="btn lime" id="freeRoam">🚗 Erkin haydash</button><button class="btn secondary" id="cityTuning">🔧 Tuning garaji</button><button class="btn secondary" id="cityOnline">🌐 Do‘stlar bilan onlayn</button></div>`);
   $('#freeRoam').addEventListener('click', () => { closePanel(); startOpenWorld(false); });
@@ -210,8 +210,8 @@ async function api(url, data) {
   return result;
 }
 function showOnline() {
-  openPanel(`${header('Wi‑Fi poygasi', 'Do‘sting ham shu Wi‑Fi tarmog‘ida bo‘lishi kerak.')}` +
-    `<div class="status" id="serverAddress">Do‘stingizga yuboriladigan Wi-Fi manzili yuklanmoqda…</div>` +
+  openPanel(`${header('🌐 Internet orqali onlayn', 'Xona yarat va havolani do‘stlaringga yubor. Bir shaharda birga haydang.')}` +
+    `<div class="status" id="serverAddress">Internetdagi o‘yin manzili yuklanmoqda…</div>` +
     `<div class="btn-row"><button class="btn lime" id="createRoom">Xona yaratish</button><button class="btn secondary" id="refreshRooms">Xonalarni yangilash</button></div>` +
     `<div id="onlineStatus" class="status">Ochiq xonalar yuklanmoqda…</div><div id="roomList"></div>` +
     `<div class="row" style="margin-top:14px"><input id="roomCode" maxlength="6" placeholder="Xona kodi" style="text-transform:uppercase;width:150px"><button class="btn secondary" id="joinCode">Kod bilan qo‘shilish</button></div>`);
@@ -233,13 +233,22 @@ async function showServerAddresses() {
   try {
     const result = await api('/api/info');
     const currentHost = location.hostname.toLowerCase();
-    const lanUrls = new Set(result.lanUrls || []);
-    if (!['localhost', '127.0.0.1', '::1'].includes(currentHost)) lanUrls.add(location.origin);
-    if (!lanUrls.size) {
-      element.textContent = 'LAN manzili aniqlanmadi. Server terminalida ko‘rsatilgan Wi-Fi manzilidan foydalaning.';
+    const isHosted = !['localhost', '127.0.0.1', '::1'].includes(currentHost);
+    if (isHosted) {
+      const link = document.createElement('a');
+      link.href = location.origin;
+      link.textContent = location.origin;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      element.replaceChildren(document.createTextNode('Internetdagi o‘yin manzili: '), link, document.createElement('br'), document.createTextNode('Xona havolasini nusxalab do‘stlaringizga yuboring.'));
       return;
     }
-    element.replaceChildren(document.createTextNode('Do‘stingizga shu Wi-Fi manzilini yuboring: '));
+    const lanUrls = new Set(result.lanUrls || []);
+    if (!lanUrls.size) {
+      element.textContent = 'Mahalliy manzil aniqlanmadi. Server ishga tushganini tekshiring.';
+      return;
+    }
+    element.replaceChildren(document.createTextNode('Mahalliy sinov uchun Wi-Fi manzili: '));
     for (const address of lanUrls) {
       const link = document.createElement('a');
       link.href = address;
@@ -248,7 +257,7 @@ async function showServerAddresses() {
       link.rel = 'noopener';
       element.append(link, document.createElement('br'));
     }
-    element.append(document.createTextNode('Boshqa Wi-Fi yoki mobil internetdan bu manzil ochilmaydi.'));
+    element.append(document.createTextNode('Internet orqali do‘stlar bilan o‘ynash uchun Render manzilidan foydalaning.'));
   } catch {
     element.textContent = 'LAN manzili aniqlanmadi. Server terminalida ko‘rsatilgan Wi-Fi manzilidan foydalaning.';
   }
