@@ -44,6 +44,7 @@ let activeMap = '';
 
 const palettes = {
   city: { grass: '#54784b', road: '#292e35', curb: '#e7e7e1', accent: '#46b7e8', sky: '#8cb7d2' },
+  openworld: { grass: '#2f4a38', road: '#30343a', curb: '#d9e1df', accent: '#67e7ff', sky: '#9fcbe0' },
   desert: { grass: '#bd8955', road: '#39312c', curb: '#f0d4a5', accent: '#e6a94e', sky: '#e9c28f' },
   forest: { grass: '#315d3b', road: '#242b27', curb: '#dce5d7', accent: '#79c98b', sky: '#9ebc9c' },
   snow: { grass: '#b7cbd0', road: '#4b5962', curb: '#f4fbff', accent: '#d7f5ff', sky: '#c8e0ed' }
@@ -89,6 +90,79 @@ function makeTrack(mapId) {
   scene.background.set(p.sky);
   scene.fog.color.set(p.sky);
   ground.material.color.set(p.grass);
+  if (mapId === 'openworld') {
+    const roadMat = new THREE.MeshStandardMaterial({ color: p.road, roughness: 0.88 });
+    const sidewalkMat = new THREE.MeshStandardMaterial({ color: '#b9c1bd', roughness: 0.95 });
+    const buildingMats = ['#526477', '#3e4d60', '#697483', '#37424d', '#7a6d67'].map(c =>
+      new THREE.MeshStandardMaterial({ color: c, roughness: 0.78, metalness: 0.08 })
+    );
+    for (const y of [-80, -40, 0, 40, 80]) {
+      const horizontal = new THREE.Mesh(new THREE.PlaneGeometry(220, 12), roadMat);
+      horizontal.rotation.x = -Math.PI / 2;
+      horizontal.position.set(0, 0.02, y);
+      horizontal.receiveShadow = true;
+      trackGroup.add(horizontal);
+      for (const lane of [-3, 3]) {
+        for (let x = -100; x <= 100; x += 12) {
+          const dash = new THREE.Mesh(new THREE.BoxGeometry(5, 0.025, 0.12), new THREE.MeshStandardMaterial({ color: '#f3d97a' }));
+          dash.position.set(x, 0.07, y + lane);
+          trackGroup.add(dash);
+        }
+      }
+    }
+    for (const x of [-80, -40, 0, 40, 80]) {
+      const vertical = new THREE.Mesh(new THREE.PlaneGeometry(12, 220), roadMat);
+      vertical.rotation.x = -Math.PI / 2;
+      vertical.position.set(x, 0.025, 0);
+      vertical.receiveShadow = true;
+      trackGroup.add(vertical);
+    }
+    for (let gx = -3; gx <= 3; gx++) {
+      for (let gz = -3; gz <= 3; gz++) {
+        const cx = gx * 40;
+        const cz = gz * 40;
+        if (Math.abs(cx) < 12 && Math.abs(cz) < 12) continue;
+        const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(24, 0.15, 24), sidewalkMat);
+        sidewalk.position.set(cx, 0.08, cz);
+        sidewalk.receiveShadow = true;
+        trackGroup.add(sidewalk);
+        for (let i = 0; i < 3; i++) {
+          const w = 6 + ((i + gx + gz) & 1) * 2;
+          const d = 7 + ((i * 3 + gz) & 3);
+          const h = 8 + ((i * 7 + gx * 3 + gz * 5) & 15);
+          const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), buildingMats[(i + gx + gz + 9) % buildingMats.length]);
+          b.position.set(cx - 8 + i * 8, h / 2 + 0.12, cz + (i % 2 ? 4 : -4));
+          b.castShadow = true;
+          b.receiveShadow = true;
+          trackGroup.add(b);
+          for (let y = 3; y < h - 1; y += 3) {
+            for (const sx of [-1, 1]) {
+              const windowMat = new THREE.MeshStandardMaterial({ color: (i + y) % 2 ? '#ffd98a' : '#86d5ef', emissive: (i + y) % 2 ? '#b69a55' : '#36566a', emissiveIntensity: 0.45 });
+              const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 1.5), windowMat);
+              windowMesh.position.set(b.position.x + sx * (w / 2 + 0.04), y, b.position.z);
+              trackGroup.add(windowMesh);
+            }
+          }
+        }
+      }
+    }
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 0.12, 32), new THREE.MeshStandardMaterial({ color: '#8fa19b', roughness: 0.9 }));
+    plaza.position.y = 0.12;
+    plaza.receiveShadow = true;
+    trackGroup.add(plaza);
+    const missionPoints = [[-78,62],[82,5],[0,0]];
+    missionPoints.forEach(([x,z], i) => {
+      const marker = new THREE.Mesh(
+        new THREE.TorusGeometry(4.2, 0.22, 10, 32),
+        new THREE.MeshStandardMaterial({ color: i === 0 ? '#ffdd66' : i === 1 ? '#67efff' : '#91ff77', emissive: i === 0 ? '#b69a55' : i === 1 ? '#2d91a1' : '#4ba443', emissiveIntensity: 1.8 })
+      );
+      marker.rotation.x = Math.PI / 2;
+      marker.position.set(x, 0.8, z);
+      trackGroup.add(marker);
+    });
+    activeMap = mapId;
+    return;
+  }
 
   const roadMat = new THREE.MeshStandardMaterial({ color: p.road, roughness: 0.92 });
   const curbMat = new THREE.MeshStandardMaterial({ color: p.curb, roughness: 0.8 });
@@ -273,6 +347,13 @@ function makeCar(car) {
 }
 
 function trackPoint(progress, lane = 0) {
+  if (window.__turboGame?.()?.race?.mode?.startsWith('openworld')) {
+    const race = window.__turboGame().race;
+    return {
+      position: new THREE.Vector3(race.worldX || 0, 0, race.worldZ || 48),
+      yaw: race.yaw || Math.PI
+    };
+  }
   const f = ((progress % 1) + 1) % 1;
   const a = f * Math.PI * 2;
   const x = Math.cos(a) * (35.5 + lane * 3.2);
@@ -326,9 +407,19 @@ function animate() {
   playerModel.position.y = 0.04;
   playerModel.rotation.y = me.yaw;
 
-  const opponents = race.mode === 'online' ? (race.opponents || []) : (race.bots || []);
+  const opponents = race.mode === 'online' ? (race.opponents || []) : race.mode === 'openworld-online' ? (race.opponents || []) : (race.bots || []);
   const alive = new Set();
-  opponents.forEach((opponent, i) => {
+  if (race.mode === 'openworld-online') {
+    const remoteOpponents = opponents;
+    remoteOpponents.forEach((opponent, i) => {
+      const key = opponent.id || `remote${i}`;
+      alive.add(key);
+      const car = game.carById(opponent.carId || 'starter');
+      const model = ensureRemote(key, car);
+      model.position.set(Number(opponent.x) || 0, 0.04, Number(opponent.z) || 48);
+      model.rotation.y = Number(opponent.yaw) || 0;
+    });
+  } else opponents.forEach((opponent, i) => {
     const key = opponent.id || `bot${i}`;
     alive.add(key);
     const car = game.carById(opponent.carId || ['sprint', 'vortex', 'falcon'][i % 3]);

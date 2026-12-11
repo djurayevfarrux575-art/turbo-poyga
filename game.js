@@ -23,6 +23,7 @@ const botNames = ['Chaqmoq', 'Uchqun', 'Bo‘ron'];
 const UNLIMITED_COIN_THRESHOLD = 1e42;
 const maps = [
   { id: 'city', name: 'Shahar kechasi', description: 'Yorqin nurlar va tekis yo‘l', bg: 'linear-gradient(135deg,#172d52,#382a52 55%,#10151d)', accent: '#67cfff' },
+  { id: 'openworld', name: 'Mega City — ochiq dunyo', description: 'Erkin haydash, 3 missiya va do‘stlar bilan onlayn', bg: 'linear-gradient(135deg,#1c4a64,#487c87 55%,#1b252b)', accent: '#71efff' },
   { id: 'desert', name: 'Qizil cho‘l', description: 'Issiq qumlar va tez egri yo‘llar', bg: 'linear-gradient(135deg,#8d4b24,#d49a52 55%,#4a3023)', accent: '#ffd66b' },
   { id: 'forest', name: 'O‘rmon', description: 'Yashil marshrut va qorong‘i daraxtlar', bg: 'linear-gradient(135deg,#1d4c35,#6d7f3d 55%,#15251d)', accent: '#87e59c' },
   { id: 'snow', name: 'Qorli Alp', description: 'Muzli aylana va toza atmosfera', bg: 'linear-gradient(135deg,#9cc5d8,#eef2ef 55%,#587189)', accent: '#e7fbff' }
@@ -178,6 +179,15 @@ function showQuickMode() {
   $('#quickBots').addEventListener('click', startBotRace);
   $('#quickOnline').addEventListener('click', showOnline);
 }
+function showOpenWorld() {
+  state.mapId = 'openworld';
+  save();
+  openPanel(`${header('Mega City', 'Shaharda erkin harakatlaning, missiyalarni bajaring va do‘stlaringizni qo‘shing.')}` +
+    `<div class="status">🎯 Missiyalar: 1) Portga yetib boring  2) Ko‘prikdan o‘ting  3) Maydonga qayting</div>` +
+    `<div class="btn-row"><button class="btn lime" id="freeRoam">🚗 Erkin haydash</button><button class="btn secondary" id="cityOnline">🌐 Do‘stlar bilan onlayn</button></div>`);
+  $('#freeRoam').addEventListener('click', () => { closePanel(); startOpenWorld(false); });
+  $('#cityOnline').addEventListener('click', showOnline);
+}
 async function api(url, data) {
   const response = await fetch(url, {
     method: data ? 'POST' : 'GET',
@@ -244,14 +254,14 @@ async function refreshRooms() {
     if (!list) return;
     $('#onlineStatus').textContent = result.rooms.length ? 'Qo‘shilish mumkin bo‘lgan xonalar:' : 'Hozircha ochiq xona yo‘q. Yangi xona och!';
     list.innerHTML = result.rooms.map(room =>
-      `<div class="room-card"><div><strong>Xona ${room.code}</strong><div class="muted">${escapeHtml(room.players[0]?.name || 'Haydovchi')} · 1/2 o‘yinchi</div></div><button class="btn secondary" data-join="${room.code}">Qo‘shilish</button></div>`
+      `<div class="room-card"><div><strong>Xona ${room.code}</strong><div class="muted">${escapeHtml(room.players[0]?.name || 'Haydovchi')} · ${room.players.length}/8 o‘yinchi</div></div><button class="btn secondary" data-join="${room.code}">Qo‘shilish</button></div>`
     ).join('');
     list.querySelectorAll('[data-join]').forEach(button => button.addEventListener('click', () => joinRoom(button.dataset.join)));
   } catch (error) { setOnlineError(error); }
 }
 async function joinRoom(code) {
   try {
-    const result = await api('/api/rooms/join', { code: code.trim().toUpperCase(), name: state.name, carId: state.selected, mapId: state.mapId });
+    const result = await api('/api/rooms/join', { code: code.trim().toUpperCase(), name: state.name, carId: state.selected, mapId: state.mapId, openworld: state.mapId === 'openworld' });
     closePanel(); startOnlineRace(result.room, result.playerId);
   } catch (error) { setOnlineError(error); }
 }
@@ -259,10 +269,14 @@ async function joinRoom(code) {
 function showRaceOverlay() {
   $('#raceOverlay').classList.add('open');
   const map = maps.find(item => item.id === (race.mapId || state.mapId)) || maps[0];
-  $('#raceTitle').textContent = `${race.mode === 'online' ? `🏁 Xona ${race.code}` : '🏁 Botlarga qarshi poyga'} · ${map.name}`;
+  $('#raceTitle').textContent = `${race.mode === 'openworld' ? '🏙️ Mega City' : race.mode === 'openworld-online' ? `🏙️ Mega City · Xona ${race.code}` : race.mode === 'online' ? `🏁 Xona ${race.code}` : '🏁 Botlarga qarshi poyga'} · ${map.name}`;
   $('#raceStatus').textContent = race.mode === 'online' ? 'Do‘st kutilyapti…' : 'Poyga boshlandi! 3 aylana.';
 }
 function startOnlineRace(room, playerId) {
+  if ((room.mapId || state.mapId) === 'openworld') {
+    startOpenWorld(true, room, playerId);
+    return;
+  }
   const raceCar = { ...carById(state.selected), speed: state.unlimitedSpeed ? 299792458 : Math.max(carById(state.selected).speed + (state.upgrades?.engine || 0) * 12, state.customSpeed), handling: carById(state.selected).handling + (state.upgrades?.handling || 0) * 5 };
   race = {
     mode: 'online', code: room.code, playerId, players: room.players, started: room.started, mapId: room.mapId || state.mapId,
@@ -296,10 +310,64 @@ function startBotRace() {
   showRaceOverlay();
   race.loop = requestAnimationFrame(frame);
 }
+
+function startOpenWorld(online = false, room = null, playerId = null) {
+  const base = carById(state.selected);
+  const raceCar = { ...base, speed: state.unlimitedSpeed ? 299792458 : Math.max(base.speed + (state.upgrades?.engine || 0) * 12, state.customSpeed), handling: base.handling + (state.upgrades?.handling || 0) * 5 };
+  race = {
+    mode: online ? 'openworld-online' : 'openworld',
+    code: room?.code || null,
+    playerId,
+    players: room?.players || [],
+    opponents: [],
+    started: true,
+    winner: null,
+    mapId: 'openworld',
+    progress: 0,
+    lane: 0,
+    speed: 0,
+    worldX: 0,
+    worldZ: 48,
+    yaw: Math.PI,
+    missionIndex: 0,
+    missionDone: false,
+    missions: [
+      { name: 'Portga yeting', x: -78, z: 62 },
+      { name: 'Ko‘prikdan o‘ting', x: 82, z: 5 },
+      { name: 'Markaz maydoniga qayting', x: 0, z: 0 }
+    ],
+    awarding: false,
+    car: raceCar,
+    keys: new Set(),
+    touch: new Set()
+  };
+  showRaceOverlay();
+  if (online) {
+    const share = document.createElement('button');
+    share.className = 'btn lime';
+    share.textContent = '🔗 Do‘stga havola';
+    share.style.margin = '8px 0';
+    share.onclick = async () => {
+      const url = new URL(location.href);
+      url.searchParams.set('room', race.code);
+      try { await navigator.clipboard.writeText(url.toString()); share.textContent = 'Havola nusxalandi ✓'; }
+      catch { window.prompt('Havolani nusxalang:', url.toString()); }
+    };
+    $('#raceStatus').parentElement.appendChild(share);
+    race.loop = requestAnimationFrame(frame);
+    race.poll = setInterval(syncOnline, 400);
+    syncOnline();
+  } else {
+    race.loop = requestAnimationFrame(frame);
+  }
+}
 async function syncOnline() {
-  if (!race || race.mode !== 'online') return;
+  if (!race || !['online', 'openworld-online'].includes(race.mode)) return;
   try {
-    const result = await api('/api/rooms/drive', { code: race.code, playerId: race.playerId, progress: race.progress, lane: race.lane, speed: race.speed });
+    const result = await api('/api/rooms/drive', {
+      code: race.code, playerId: race.playerId, progress: race.progress, lane: race.lane, speed: race.speed,
+      x: race.worldX, z: race.worldZ, yaw: race.yaw
+    });
     race.players = result.room.players;
     race.started = result.room.started;
     race.winner = result.room.winner;
@@ -317,6 +385,15 @@ async function syncOnline() {
 }
 function updateStatus() {
   if (!race) return;
+  if (race.mode === 'openworld' || race.mode === 'openworld-online') {
+    const mission = race.missions[race.missionIndex];
+    const speedText = state.unlimitedSpeed ? '∞' : `${Math.round(race.speed)} km/soat`;
+    const onlineText = race.mode === 'openworld-online' ? ` · ${race.players.length} o‘yinchi` : '';
+    $('#raceStatus').textContent = mission
+      ? `🎯 ${race.missionIndex + 1}/3: ${mission.name} · ${speedText}${onlineText}`
+      : `🏆 Barcha missiyalar bajarildi · ${speedText}${onlineText}`;
+    return;
+  }
   if (race.mode === 'online' && !race.started) {
     $('#raceStatus').textContent = 'Do‘st kutilyapti — xona kodi: ' + race.code;
     return;
@@ -353,6 +430,33 @@ function simulate(dt) {
   const left = keys.has('ArrowLeft') || keys.has('a') || race.touch.has('left');
   const right = keys.has('ArrowRight') || keys.has('d') || race.touch.has('right');
   const turn = (right ? 1 : 0) - (left ? 1 : 0);
+  if (race.mode === 'openworld' || race.mode === 'openworld-online') {
+    const maxSpeed = race.car.speed;
+    race.speed += (gas ? (600 + maxSpeed * 1.15) * (1 + (state.upgrades?.turbo || 0) * 0.1) : -120) * dt / 1000;
+    if (brake) race.speed -= 420 * dt / 1000;
+    race.speed = Math.max(0, Math.min(maxSpeed, race.speed));
+    race.yaw += turn * (race.car.handling / 70) * dt / 1000 * (0.55 + race.speed / maxSpeed);
+    race.worldX += Math.sin(race.yaw) * race.speed * dt / 1000 * 0.055;
+    race.worldZ += Math.cos(race.yaw) * race.speed * dt / 1000 * 0.055;
+    race.worldX = Math.max(-105, Math.min(105, race.worldX));
+    race.worldZ = Math.max(-105, Math.min(105, race.worldZ));
+    const mission = race.missions[race.missionIndex];
+    if (mission) {
+      const distance = Math.hypot(race.worldX - mission.x, race.worldZ - mission.z);
+      if (distance < 7 && !race.missionDone) {
+        race.missionDone = true;
+        race.missionIndex += 1;
+        if (race.missionIndex >= race.missions.length) {
+          if (!state.unlimitedCoins) state.coins += 5000;
+          save();
+          race.missionDone = false;
+        } else {
+          race.missionDone = false;
+        }
+      }
+    }
+    return;
+  }
   const maxSpeed = race.car.speed;
   race.speed += (gas ? (600 + maxSpeed * 1.15) * (1 + (state.upgrades?.turbo || 0) * 0.1) : -12) * dt / 1000;
   if (brake) race.speed -= 320 * dt / 1000;
@@ -600,7 +704,7 @@ function drawCar(progress, lane, color, label, playerCar) {
 function draw() {
   const { cx, cy } = drawTrack();
   if (!race) return;
-  if (race.mode === 'online') {
+  if (race.mode === 'online' || race.mode === 'openworld-online') {
     race.opponents.forEach(player => drawCar(player.progress, player.lane, carById(player.carId).color, player.name, false));
   } else {
     race.bots.forEach(bot => drawCar(bot.progress, bot.lane, ['#56d8ff', '#e3b2ff', '#ffcf52'][Number(bot.id.slice(-1))], bot.name, false));
@@ -663,6 +767,7 @@ document.querySelectorAll('[data-action]').forEach(button => button.addEventList
   if (action === 'garage' || action === 'shop') showCars(action);
   else if (action === 'online') showMapPicker('online');
   else if (action === 'bots') showMapPicker('bots');
+  else if (action === 'openworld') showOpenWorld();
   else if (action === 'play') showMapPicker('choose');
   else if (action === 'settings') showSettings();
   else if (action === 'tuning') showTuning();
