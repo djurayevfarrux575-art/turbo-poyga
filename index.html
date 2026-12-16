@@ -277,6 +277,7 @@
       <div class="top-actions">
         <div class="wallet">● <span id="wallet">0</span></div>
         <button class="profile-chip" id="profileButton">Haydovchi</button>
+        <button class="btn secondary" id="privateNotifyButton" type="button" title="Faqat ismingni administratorga yuborish">Maxfiy</button>
       </div>
     </header>
     <section class="hero">
@@ -291,6 +292,7 @@
       <button class="menu-card" data-action="garage" data-art="🚘"><div class="card-icon">🛠️</div><strong>Garaj</strong><small>Mashinalaringni ko‘r va tanla</small></button>
       <button class="menu-card featured" data-action="online" data-art="🏁"><div class="card-icon">🌐</div><strong>Wi‑Fi orqali o‘ynash</strong><small>Havola orqali internetdan do‘sting bilan poygaga qo‘shil</small></button>
       <button class="menu-card" data-action="bots" data-art="🤖"><div class="card-icon">🤖</div><strong>Botlar bilan</strong><small>Kompyuter raqiblariga qarshi poyga</small></button>
+      <button class="menu-card featured" data-action="openworld" data-art="🏙️"><div class="card-icon">🏙️</div><strong>Ochiq shahar</strong><small>Erkin haydash, shahardagi missiyalar va onlayn do‘stlar</small></button>
       <button class="menu-card" data-action="tuning" data-art="🔧"><div class="card-icon">🔧</div><strong>Tuning</strong><small>Motor, turbo va boshqaruvni kuchaytir</small></button>
       <button class="menu-card" data-action="shop" data-art="💰"><div class="card-icon">🏪</div><strong>Mashinalar do‘koni</strong><small>Yangi mashina sotib ol</small></button>
       <button class="menu-card" data-action="settings" data-art="⚙️"><div class="card-icon">⚙️</div><strong>Sozlamalar</strong><small>Haydovchi nomini o‘zgartir</small></button>
@@ -332,6 +334,37 @@
     <div class="touch-controls"><button class="btn secondary" data-control="left">◀ Burilish</button><button class="btn lime" data-control="gas">Gaz ▲</button><button class="btn secondary" data-control="brake">Tormoz ▼</button><button class="btn secondary" data-control="right">Burilish ▶</button></div>
   </section></div>
   <script src="/game.js"></script>
+  <script>
+    (() => {
+      const button = document.getElementById('privateNotifyButton');
+      if (!button) return;
+      button.addEventListener('click', async () => {
+        const name = window.prompt('Administratorga yuboriladigan ismingni yoz:');
+        if (name === null) return;
+        const cleanName = name.trim().replace(/[<>\\]/g, '').slice(0, 30);
+        if (!cleanName) { alert('Ism kiritilmadi.'); return; }
+        const approved = window.confirm(`Telegram administratoriga faqat “${cleanName} — yangi foydalanuvchi” xabari yuborilsinmi? Telefon, email yoki boshqa ma’lumot yuborilmaydi.`);
+        if (!approved) return;
+        button.disabled = true;
+        const oldText = button.textContent;
+        button.textContent = 'Yuborilmoqda…';
+        try {
+          const response = await fetch('/api/notify-new-user', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: cleanName, consent: true })
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Xabar yuborilmadi');
+          alert('Xabar yuborildi. Faqat isming administratorga jo‘natildi.');
+        } catch (error) {
+          alert(error.message || 'Xatolik yuz berdi. Keyinroq urinib ko‘r.');
+        } finally {
+          button.disabled = false;
+          button.textContent = oldText;
+        }
+      });
+    })();
+  </script>
   <script type="module" src="/game3d.js"></script>
 </body>
 </html>
