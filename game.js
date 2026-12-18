@@ -347,7 +347,7 @@ function startOpenWorld(online = false, room = null, playerId = null) {
     lane: 0,
     speed: 0,
     worldX: 0,
-    worldZ: 0,
+    worldZ: -12,
     yaw: Math.PI,
     missionIndex: 0,
     missionDone: false,
@@ -759,10 +759,14 @@ function drawCar(progress, lane, color, label, playerCar) {
 function draw() {
   const { cx, cy } = drawTrack();
   if (!race) return;
+  // Open-world single-player has no bot list; only draw opponents when present.
   if (race.mode === 'online' || race.mode === 'openworld-online') {
-    race.opponents.forEach(player => drawCar(player.progress, player.lane, carById(player.carId).color, player.name, false));
-  } else {
-    race.bots.forEach(bot => drawCar(bot.progress, bot.lane, ['#56d8ff', '#e3b2ff', '#ffcf52'][Number(bot.id.slice(-1))], bot.name, false));
+    (race.opponents || []).forEach(player => {
+      const opponentCar = carById(player.carId || 'starter');
+      drawCar(player.progress || 0, player.lane || 0, opponentCar.color, player.name || 'Do‘st', false);
+    });
+  } else if (race.mode === 'bots') {
+    (race.bots || []).forEach(bot => drawCar(bot.progress, bot.lane, ['#56d8ff', '#e3b2ff', '#ffcf52'][Number(String(bot.id).slice(-1))] || '#56d8ff', bot.name, false));
   }
   drawCar(race.progress, race.lane, race.car.color, state.name, true);
   const hud = ctx.createLinearGradient(22, 20, 230, 102);
