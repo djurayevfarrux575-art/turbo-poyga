@@ -347,7 +347,7 @@ function startOpenWorld(online = false, room = null, playerId = null) {
     lane: 0,
     speed: 0,
     worldX: 0,
-    worldZ: 20,
+    worldZ: 0,
     yaw: Math.PI,
     missionIndex: 0,
     missionDone: false,
