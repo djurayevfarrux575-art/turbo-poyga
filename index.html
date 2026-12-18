@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101116">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <title>Turbo Poyga</title>
   <style>
     :root {
@@ -268,6 +272,25 @@
       .race-meta { margin-top: 5px; }
       .touch-controls { margin-top: 5px; }
     }
+    #race3d { touch-action: none; cursor: grab; }
+    #race3d:active { cursor: grabbing; }
+    .device-note { color:#aeb0bb; font-size:12px; margin-top:7px; }
+    html[data-device="mobile"] .touch-controls { display:grid; }
+    html[data-device="desktop"] .touch-controls { display:none; }
+    html[data-device="desktop"] .controls { display:flex; }
+    @media (max-width: 700px) {
+      .app { width:calc(100% - 20px); padding:14px 0 28px; }
+      header { margin-bottom:22px; flex-wrap:wrap; }
+      .hero { display:block; } .hero-note { margin-top:16px; max-width:none; }
+      .menu-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      .menu-card, .menu-card.featured { grid-column:span 2; min-height:135px; padding:15px; }
+      .race-wrap { width:calc(100vw - 8px); max-height:calc(100dvh - 8px); padding:8px; }
+      #raceStage { aspect-ratio: 4 / 3 !important; }
+      .touch-controls { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+      .touch-controls .btn { padding:12px 4px; font-size:12px; }
+      .controls { display:none; }
+      .race-top strong { font-size:15px; }
+    }
   </style>
 </head>
 <body>
@@ -277,7 +300,6 @@
       <div class="top-actions">
         <div class="wallet">● <span id="wallet">0</span></div>
         <button class="profile-chip" id="profileButton">Haydovchi</button>
-        <button class="btn secondary" id="privateNotifyButton" type="button" title="Faqat ismingni administratorga yuborish">Maxfiy</button>
       </div>
     </header>
     <section class="hero">
@@ -330,7 +352,7 @@
   <div class="overlay" id="raceOverlay"><section class="race-wrap">
     <div class="race-top"><strong id="raceTitle">🏁 Poyga</strong><button class="close" id="raceClose" title="Chiqish">×</button></div>
     <div id="raceStage" style="position:relative;width:100%;aspect-ratio:960/540;overflow:hidden;border-radius:12px;background:#18251e"><canvas id="raceCanvas" width="960" height="540" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></canvas><canvas id="race3d" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas></div>
-    <div class="race-meta"><div id="raceStatus">Poyga tayyorlanmoqda…</div><div class="controls"><span class="key">W / ↑</span> gaz <span class="key">S / ↓</span> tormoz <span class="key">A D / ← →</span> burilish</div></div>
+    <div class="race-meta"><div><div id="raceStatus">Poyga tayyorlanmoqda…</div><div class="device-note">Kamerani sichqoncha yoki barmoq bilan surib aylantiring.</div></div><div class="controls"><span class="key">W / ↑</span> gaz <span class="key">S / ↓</span> tormoz <span class="key">A D / ← →</span> burilish</div></div>
     <div class="touch-controls"><button class="btn secondary" data-control="left">◀ Burilish</button><button class="btn lime" data-control="gas">Gaz ▲</button><button class="btn secondary" data-control="brake">Tormoz ▼</button><button class="btn secondary" data-control="right">Burilish ▶</button></div>
   </section></div>
   <script src="/game.js"></script>
@@ -366,5 +388,35 @@
     })();
   </script>
   <script type="module" src="/game3d.js"></script>
+
+  <script>
+    (() => {
+      if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+      const KEY = 'turbo_poyga_first_visit_v1';
+      if (localStorage.getItem(KEY)) return;
+      setTimeout(async () => {
+        const nameRaw = window.prompt('Turbo Poyga’ga xush kelibsiz! Ismingizni kiriting:');
+        if (nameRaw === null) return;
+        const name = nameRaw.trim().replace(/[<>\\]/g, '').slice(0, 30);
+        if (!name) { alert('Ism kiritilmadi. Keyingi safar yana so‘raladi.'); return; }
+        const deviceChoice = window.prompt('Qaysi qurilmada o‘ynaysiz?\n1 — Telefon\n2 — Kompyuter', /Mobi|Android|iPhone/i.test(navigator.userAgent) ? '1' : '2');
+        if (deviceChoice === null) return;
+        const device = deviceChoice.trim() === '1' ? 'Telefon' : deviceChoice.trim() === '2' ? 'Kompyuter' : '';
+        if (!device) { alert('1 yoki 2 ni tanlang.'); return; }
+        localStorage.setItem(KEY, JSON.stringify({ name, device, completedAt: Date.now() }));
+        document.documentElement.dataset.device = device === 'Telefon' ? 'mobile' : 'desktop';
+        document.body.classList.toggle('chosen-mobile', device === 'Telefon');
+        document.body.classList.toggle('chosen-desktop', device === 'Kompyuter');
+        const consent = confirm(`Telegram administratoriga “${name} — ${device} o‘yinchisi yangi kirdi” xabari yuborilsinmi?`);
+        if (!consent) return;
+        try {
+          const response = await fetch('/api/notify-new-user', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ name: `${name} (${device})`, consent:true }) });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Xabar yuborilmadi');
+          alert('Telegram xabari yuborildi!');
+        } catch (error) { alert(error.message || 'Telegram xabarida xatolik.'); }
+      }, 350);
+    })();
+  </script>
 </body>
 </html>

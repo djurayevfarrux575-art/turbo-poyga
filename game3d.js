@@ -43,6 +43,27 @@ scene.add(carGroup);
 const remoteModels = new Map();
 let playerModel = null;
 let activeMap = '';
+let cameraYawOffset = 0;
+let cameraPitch = 8.2;
+let cameraDragging = false;
+let cameraLastX = 0;
+let cameraLastY = 0;
+canvas.style.touchAction = 'none';
+canvas.addEventListener('pointerdown', event => {
+  cameraDragging = true; cameraLastX = event.clientX; cameraLastY = event.clientY;
+  canvas.setPointerCapture?.(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+  if (!cameraDragging) return;
+  const dx = event.clientX - cameraLastX; const dy = event.clientY - cameraLastY;
+  cameraLastX = event.clientX; cameraLastY = event.clientY;
+  cameraYawOffset -= dx * 0.006;
+  cameraPitch = Math.max(3, Math.min(18, cameraPitch - dy * 0.035));
+});
+const stopCameraDrag = () => { cameraDragging = false; };
+canvas.addEventListener('pointerup', stopCameraDrag);
+canvas.addEventListener('pointercancel', stopCameraDrag);
+canvas.addEventListener('lostpointercapture', stopCameraDrag);
 const pickupModels = [];
 const pedestrianModels = [];
 
@@ -593,9 +614,10 @@ function animate() {
     }
   }
 
-  const forward = new THREE.Vector3(Math.sin(me.yaw), 0, Math.cos(me.yaw));
+  const cameraYaw = me.yaw + cameraYawOffset;
+  const forward = new THREE.Vector3(Math.sin(cameraYaw), 0, Math.cos(cameraYaw));
   const desiredCamera = playerModel.position.clone().addScaledVector(forward, -15);
-  desiredCamera.y += 8.2;
+  desiredCamera.y += cameraPitch;
   camera.position.lerp(desiredCamera, 0.095);
   const look = playerModel.position.clone().addScaledVector(forward, 9);
   look.y += 1.25;
