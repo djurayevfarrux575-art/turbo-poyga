@@ -1,0 +1,11 @@
+{
+  "name": "Turbo Poyga",
+  "short_name": "Turbo Poyga",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101116",
+  "theme_color": "#101116",
+  "description": "Turbo Poyga 3D ochiq shahar o‘yini",
+  "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
